@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<title>Celular Web Avançado</title>
+<style>
+/* Corpo e celular */
+body, html {margin:0; padding:0; height:100%; font-family:Arial,sans-serif; background:#333; display:flex; justify-content:center; align-items:center;}
+#phone {width:360px; height:640px; border-radius:30px; background:#111; box-shadow:0 0 20px rgba(0,0,0,0.8); overflow:hidden; position:relative;}
+
+/* Telas */
+.screen {width:100%; height:100%; position:absolute; top:0; left:0; display:flex; flex-direction:column; align-items:center; justify-content:center; background:#222; color:white;}
+#homeScreen {display:none; flex-wrap:wrap; padding:20px; box-sizing:border-box;}
+.icon {width:60px; height:60px; margin:10px; text-align:center; cursor:pointer; font-size:12px;}
+.icon img {width:100%; height:100%; border-radius:15px;}
+
+/* Login */
+#loginScreen input {margin:5px; padding:5px; width:80%;}
+#loginScreen button {padding:5px 10px; margin:5px;}
+#loginScreen h2 {margin-bottom:15px;}
+#loginMsg {color:red; font-size:12px; text-align:center;}
+
+/* Apps */
+#browserWindow, #notepadWindow {display:none; background:#fff; flex-direction:column;}
+#topBar {height:40px; background:#e3e3e3; display:flex; align-items:center; padding:0 5px;}
+#urlInput, #notepadInput {flex:1; padding:5px; font-size:14px; margin-right:5px;}
+#goBtn, #closeBtn {padding:5px 10px; cursor:pointer; margin-left:5px;}
+iframe {flex:1; width:100%; border:none;}
+textarea {flex:1; width:100%; resize:none; padding:5px; font-size:14px;}
+</style>
+</head>
+<body>
+
+<div id="phone">
+
+<!-- Login / Registro -->
+<div id="loginScreen" class="screen">
+    <h2>Login / Registrar</h2>
+    <input type="text" id="emailInput" placeholder="Email">
+    <input type="password" id="passwordInput" placeholder="Senha">
+    <button id="loginBtn">Entrar</button>
+    <button id="registerBtn">Registrar</button>
+    <p id="loginMsg"></p>
+</div>
+
+<!-- Tela inicial -->
+<div id="homeScreen" class="screen">
+    <div class="icon" onclick="openBrowser()">
+        <img src="https://upload.wikimedia.org/wikipedia/commons/8/87/Google_Chrome_icon_(2011).svg" alt="Chrome">
+        <div>Chrome</div>
+    </div>
+    <div class="icon" onclick="openNotepad()">
+        <img src="https://upload.wikimedia.org/wikipedia/commons/5/55/Windows_Notepad_icon.png" alt="Notepad">
+        <div>Notepad</div>
+    </div>
+</div>
+
+<!-- Browser -->
+<div id="browserWindow" class="screen">
+    <div id="topBar">
+        <input type="text" id="urlInput" placeholder="Pesquisar ou digitar URL">
+        <button id="goBtn">Ir</button>
+        <button id="closeBtn" onclick="closeBrowser()">X</button>
+    </div>
+    <iframe id="browserFrame" src="https://duckduckgo.com"></iframe>
+</div>
+
+<!-- Notepad -->
+<div id="notepadWindow" class="screen">
+    <div id="topBar">
+        <input type="text" id="notepadInput" placeholder="Digite algo...">
+        <button id="closeBtn" onclick="closeNotepad()">X</button>
+    </div>
+    <textarea id="notepadText"></textarea>
+</div>
+
+</div>
+
+<script>
+// =====================
+// VARIÁVEL GLOBAL DO TOKEN
+// =====================
+const GLOBAL_GITHUB_TOKEN = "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"; // Mude só aqui
+
+// =====================
+// Funções de conta
+// =====================
+let currentToken = window.location.hash.replace("#","");
+
+function generateAccountToken(email){
+    const raw = GLOBAL_GITHUB_TOKEN + ":" + email;
+    let hash = 0;
+    for(let i=0;i<raw.length;i++){
+        hash = ((hash << 5) - hash) + raw.charCodeAt(i);
+        hash |=0;
+    }
+    return 'token-' + Math.abs(hash);
+}
+
+function registerAccount(email, password){
+    const token = generateAccountToken(email);
+    if(localStorage.getItem(token)){
+        document.getElementById('loginMsg').innerText = "Conta já existe!";
+        return;
+    }
+    localStorage.setItem(token, JSON.stringify({password:password, notepad:'', browser:''}));
+    window.location.hash = token;
+    loadHome(token);
+}
+
+function loginAccount(email, password){
+    const token = generateAccountToken(email);
+    let account = localStorage.getItem(token);
+    if(!account){document.getElementById('loginMsg').innerText="Conta não existe"; return;}
+    account = JSON.parse(account);
+    if(account.password !== password){document.getElementById('loginMsg').innerText="Senha incorreta"; return;}
+    window.location.hash = token;
+    loadHome(token);
+}
+
+function loadHome(token){
+    currentToken = token;
+    document.getElementById('loginScreen').style.display='none';
+    document.getElementById('homeScreen').style.display='flex';
+}
+
+// =====================
+// Eventos de login / registro
+// =====================
+document.getElementById('registerBtn').addEventListener('click', function(){
+    let email = document.getElementById('emailInput').value.trim();
+    let pwd = document.getElementById('passwordInput').value.trim();
+    if(!email || !pwd){document.getElementById('loginMsg').innerText='Preencha email e senha'; return;}
+    registerAccount(email,pwd);
+});
+
+document.getElementById('loginBtn').addEventListener('click', function(){
+    let email = document.getElementById('emailInput').value.trim();
+    let pwd = document.getElementById('passwordInput').value.trim();
+    if(!email || !pwd){document.getElementById('loginMsg').innerText='Preencha email e senha'; return;}
+    loginAccount(email,pwd);
+});
+
+// =====================
+// Inicialização
+// =====================
+if(currentToken && localStorage.getItem(currentToken)){loadHome(currentToken);}
+
+// =====================
+// Browser
+// =====================
+function openBrowser(){
+    document.getElementById('homeScreen').style.display='none';
+    document.getElementById('browserWindow').style.display='flex';
+    let account = JSON.parse(localStorage.getItem(currentToken));
+    if(account.browser) document.getElementById('browserFrame').src = account.browser;
+}
+function closeBrowser(){
+    let account = JSON.parse(localStorage.getItem(currentToken));
+    account.browser = document.getElementById('browserFrame').src;
+    localStorage.setItem(currentToken, JSON.stringify(account));
+    document.getElementById('browserWindow').style.display='none';
+    document.getElementById('homeScreen').style.display='flex';
+}
+function goToSite(){
+    const input = document.getElementById('urlInput').value.trim();
+    const frame = document.getElementById('browserFrame');
+    if(input.startsWith("http")){ frame.src = input; } 
+    else { frame.src = "https://duckduckgo.com/?q=" + encodeURIComponent(input); }
+}
+document.getElementById('goBtn').addEventListener('click', goToSite);
+document.getElementById('urlInput').addEventListener('keydown', function(e){ if(e.key==='Enter') goToSite(); });
+
+// =====================
+// Notepad
+// =====================
+function openNotepad(){
+    document.getElementById('homeScreen').style.display='none';
+    document.getElementById('notepadWindow').style.display='flex';
+    let account = JSON.parse(localStorage.getItem(currentToken));
+    document.getElementById('notepadText').value = account.notepad || '';
+}
+function closeNotepad(){
+    let account = JSON.parse(localStorage.getItem(currentToken));
+    account.notepad = document.getElementById('notepadText').value;
+    localStorage.setItem(currentToken, JSON.stringify(account));
+    document.getElementById('notepadWindow').style.display='none';
+    document.getElementById('homeScreen').style.display='flex';
+}
+</script>
+
+</body>
+</html>
